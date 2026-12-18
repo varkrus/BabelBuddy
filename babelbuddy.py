@@ -56,7 +56,7 @@ except ImportError:  # lets the audio logic be imported/tested without a GUI
     tk = ttk = messagebox = None
 
 APP_NAME = "BabelBuddy"
-APP_VERSION = "1.0.1"
+APP_VERSION = "1.0.2"
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 ICON_PATH = os.path.join(APP_DIR, "babelbuddy.ico")
 
@@ -967,6 +967,13 @@ class XttsMouth:
 
     def __init__(self, log):
         import torch
+        # The speech recognizer ships its own copy of NVIDIA's cuDNN library, a different
+        # version from the AI voice's. Two versions in one program crash it the moment the
+        # voice speaks, so the AI voice skips cuDNN (it still runs on the GPU, nearly as fast).
+        try:
+            torch.backends.cudnn.enabled = False
+        except Exception:
+            pass
         os.environ["COQUI_TOS_AGREED"] = "1"   # the person accepted the license in BabelBuddy's dialog
         from TTS.api import TTS
         self.lock = threading.Lock()
