@@ -42,8 +42,8 @@ jobs:
           Copy-Item -Recurse "$env:pythonLocation" build\python
           & build\python\python.exe -m pip install --upgrade pip
           & build\python\python.exe -m pip install --no-warn-script-location -r requirements.txt
-          # Quick check that the important pieces import
-          & build\python\python.exe -c "import tkinter, numpy, soundcard, faster_whisper, argostranslate, piper, pycaw, psutil, comtypes; print('imports OK')"
+          # Quick check that the important pieces import (COM mode set first, exactly like the app does)
+          & build\python\python.exe -W ignore -c "import sys; sys.coinit_flags = 0; import tkinter, numpy, soundcard, comtypes, pycaw, psutil, faster_whisper, argostranslate, piper; print('imports OK')"
           # Drop caches and the pip-created .exe launchers (they point at the build machine's paths)
           Get-ChildItem build\python -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force
           Remove-Item build\python\Scripts\*.exe -Exclude pip*.exe -ErrorAction SilentlyContinue
