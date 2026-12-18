@@ -1,0 +1,17 @@
+# Personal files - never upload these
+my_voice.wav
+settings.json
+babelbuddy.log
+
+# Created on each PC by setup.bat / first run (large)
+.venv/
+voices/
+*.part
+
+# Python clutter
+__pycache__/
+*.pyc
+
+# Installer build output
+build/
+dist/
