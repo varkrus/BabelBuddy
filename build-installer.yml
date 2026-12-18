@@ -1,0 +1,72 @@
+# Builds BabelBuddy-Setup-<version>.exe on a GitHub Windows machine.
+# Runs automatically when you publish a Release, and attaches the installer to it.
+# You can also run it by hand: Actions tab -> "Build Windows installer" -> Run workflow.
+name: Build Windows installer
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Work out the version number
+        id: ver
+        shell: pwsh
+        run: |
+          $tag = "${{ github.event.release.tag_name }}"
+          if (-not $tag) { $tag = "0.0.0-test" }
+          "version=$($tag.TrimStart('v'))" >> $env:GITHUB_OUTPUT
+
+      - name: Stamp the version into the app
+        shell: pwsh
+        run: |
+          (Get-Content babelbuddy.py -Raw) -replace 'APP_VERSION = "[^"]*"', 'APP_VERSION = "${{ steps.ver.outputs.version }}"' |
+            Set-Content babelbuddy.py -Encoding utf8 -NoNewline
+
+      - name: Make a private copy of Python with BabelBuddy's libraries
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build | Out-Null
+          Copy-Item -Recurse "$env:pythonLocation" build\python
+          & build\python\python.exe -m pip install --upgrade pip
+          & build\python\python.exe -m pip install --no-warn-script-location -r requirements.txt
+          # Quick check that the important pieces import (COM mode set first, exactly like the app does)
+          & build\python\python.exe -W ignore -c "import sys; sys.coinit_flags = 0; import tkinter, numpy, soundcard, comtypes, pycaw, psutil, faster_whisper, argostranslate, piper; print('imports OK')"
+          # Drop caches and the pip-created .exe launchers (they point at the build machine's paths)
+          Get-ChildItem build\python -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force
+          Remove-Item build\python\Scripts\*.exe -Exclude pip*.exe -ErrorAction SilentlyContinue
+
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=${{ steps.ver.outputs.version }}" installer\babelbuddy.iss
+          Get-ChildItem dist
+
+      - name: Attach the installer to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: gh release upload "${{ github.event.release.tag_name }}" "dist\BabelBuddy-Setup-${{ steps.ver.outputs.version }}.exe" --clobber
+
+      - name: Keep a downloadable copy of test builds
+        if: github.event_name != 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: BabelBuddy-Setup-test
+          path: dist\*.exe
