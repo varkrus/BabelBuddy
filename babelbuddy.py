@@ -56,7 +56,7 @@ except ImportError:  # lets the audio logic be imported/tested without a GUI
     tk = ttk = messagebox = None
 
 APP_NAME = "BabelBuddy"
-APP_VERSION = "1.0.2"
+APP_VERSION = "1.0.3"
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 ICON_PATH = os.path.join(APP_DIR, "babelbuddy.ico")
 
@@ -974,6 +974,22 @@ class XttsMouth:
             torch.backends.cudnn.enabled = False
         except Exception:
             pass
+        # Newer PyTorch only opens files in its newest format by default, but some of the
+        # official AI voice model files are in the older format. These files come from the
+        # model's official download, so open them the classic way when that happens.
+        if not getattr(torch.load, "_babelbuddy", False):
+            original_load = torch.load
+
+            def load(*args, **kwargs):
+                try:
+                    return original_load(*args, **kwargs)
+                except Exception as e:
+                    if "weights_only" not in str(e):
+                        raise
+                    kwargs["weights_only"] = False
+                    return original_load(*args, **kwargs)
+            load._babelbuddy = True
+            torch.load = load
         os.environ["COQUI_TOS_AGREED"] = "1"   # the person accepted the license in BabelBuddy's dialog
         from TTS.api import TTS
         self.lock = threading.Lock()
