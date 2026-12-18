@@ -36,6 +36,14 @@ import numpy as np
 
 sys.coinit_flags = 0  # COM multithreaded mode for pycaw/comtypes, matching soundcard
 
+# Play nice with games: cap how many CPU cores the AI libraries grab at once.
+# (Unlimited, they spike every core for a moment each sentence, which shows up as FPS drops.)
+AI_THREADS = 4
+for _var in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
+    os.environ.setdefault(_var, str(AI_THREADS))
+os.environ.setdefault("ARGOS_INTER_THREADS", "1")   # offline translation
+os.environ.setdefault("ARGOS_INTRA_THREADS", "2")
+
 # Hide harmless model-download warnings (symlinks on Windows, no Hugging Face login).
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 warnings.filterwarnings("ignore", module="huggingface_hub")
@@ -48,7 +56,7 @@ except ImportError:  # lets the audio logic be imported/tested without a GUI
     tk = ttk = messagebox = None
 
 APP_NAME = "BabelBuddy"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.0.1"
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 ICON_PATH = os.path.join(APP_DIR, "babelbuddy.ico")
 
@@ -781,9 +789,9 @@ class Ears:
     def _load(self, dev, ctype):
         from faster_whisper import WhisperModel
         self.log(f"Loading Whisper '{self.size}' on {dev.upper()} (first time downloads it)...")
-        cpu_threads = max(2, (os.cpu_count() or 4) // 2)
+        cpu_threads = max(2, min(AI_THREADS, (os.cpu_count() or 4) // 2))
         self.model = WhisperModel(self.size, device=dev, compute_type=ctype,
-                                  num_workers=2, cpu_threads=cpu_threads)
+                                  num_workers=1, cpu_threads=cpu_threads)
         self.device = dev
 
     def hear(self, audio, task, language=None):
@@ -803,7 +811,7 @@ class Ears:
     def _hear(self, audio, task, language):
         segments, info = self.model.transcribe(
             audio, task=task, language=language,
-            beam_size=5 if self.device == "cuda" else 1,
+            beam_size=1,                       # greedy decoding: much lighter, nearly as accurate
             vad_filter=True, condition_on_previous_text=False,
             without_timestamps=True,
         )
@@ -895,7 +903,18 @@ class PiperMouth:
             raise RuntimeError(f"{LANG_NAMES.get(lang, lang)} has no fast voice. Try AI voices or My voice.")
         if lang not in self.voices:
             from piper import PiperVoice
-            self.voices[lang] = PiperVoice.load(ensure_piper_voice(lang, self.log))
+            path = ensure_piper_voice(lang, self.log)
+            voice = PiperVoice.load(path)
+            try:                                   # same voice, but limited to 2 CPU threads
+                import onnxruntime
+                opts = onnxruntime.SessionOptions()
+                opts.intra_op_num_threads = 2
+                opts.inter_op_num_threads = 1
+                voice.session = onnxruntime.InferenceSession(path, sess_options=opts,
+                                                             providers=["CPUExecutionProvider"])
+            except Exception:
+                pass
+            self.voices[lang] = voice
         return self.voices[lang]
 
     def warm(self, lang):
@@ -3095,7 +3114,26 @@ def already_running():
         return False
 
 
+def lower_priority():
+    """Let games always go first: BabelBuddy runs at 'below normal' priority, so Windows
+    hands it CPU time only when the game doesn't need it."""
+    try:
+        import psutil
+        proc = psutil.Process()
+        if sys.platform == "win32":
+            proc.nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)
+            try:
+                proc.ionice(psutil.IOPRIO_LOW)
+            except Exception:
+                pass
+        else:
+            proc.nice(5)
+    except Exception:
+        pass
+
+
 def main():
+    lower_priority()
     if tk is None:
         print("Tkinter is missing - install Python from python.org (it includes it).")
         sys.exit(1)
