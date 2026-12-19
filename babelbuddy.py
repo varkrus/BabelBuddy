@@ -56,7 +56,7 @@ except ImportError:  # lets the audio logic be imported/tested without a GUI
     tk = ttk = messagebox = None
 
 APP_NAME = "BabelBuddy"
-APP_VERSION = "1.0.4"
+APP_VERSION = "1.0.5"
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 ICON_PATH = os.path.join(APP_DIR, "babelbuddy.ico")
 
@@ -1177,10 +1177,14 @@ class Engine:
                     if not os.path.exists(MY_VOICE_WAV):
                         self.log("Heads up: record your voice sample, or 'My voice' can't talk yet.")
             else:
+                self.models.drop_voice_model()
                 self.mouth = self._piper()
                 for t in targets:
                     if t not in NO_FAST_VOICE:
                         self.mouth.warm(t)
+
+        else:
+            self.models.drop_voice_model()         # not talking: no need to hold the voice model
 
         if c["incoming_on"] and c["read_aloud"]:
             self._piper().warm(own)
@@ -1409,10 +1413,33 @@ class Engine:
         self.ui("status", ("stopped", self))
 
 
+def free_memory():
+    """Hand memory from models we just let go of back to Windows and the graphics card,
+    so switching settings never piles models up in VRAM (which costs games FPS)."""
+    import gc
+    gc.collect()
+    torch = sys.modules.get("torch")
+    if torch is not None:
+        try:
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except Exception:
+            pass
+
+
 class ModelCache(dict):
     def clear_ears(self):
-        for k in [k for k in self if isinstance(k, tuple) and k[0] == "ears"]:
+        old = [k for k in self if isinstance(k, tuple) and k[0] == "ears"]
+        for k in old:
             del self[k]
+        if old:
+            free_memory()
+
+    def drop_voice_model(self):
+        """Unload the AI voice model (2-3 GB of graphics memory) when it isn't being used."""
+        with _XTTS_LOCK:
+            if self.pop("xtts", None) is not None:
+                free_memory()
 
 
 # --------------------------------------------------------------------------- overlay

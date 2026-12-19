@@ -4,7 +4,7 @@ BabelBuddy is a free, offline voice translator for PC games and voice chat (Wind
 - **They talk:** it listens to the PC's speaker output and shows subtitles in the user's language (pop-out window, Live tab or overlay).
 - **You talk:** it transcribes the user's mic, translates it, and speaks it in another language into VB-Cable, which the game or Discord uses as its microphone.
 
-Everything runs locally. The owner is not a programmer, so explain things in plain language and keep changes safe.
+Everything runs locally. Explain things in plain language and keep changes safe.
 
 ## Files
 | File | What it is |
@@ -31,7 +31,7 @@ Everything runs locally. The owner is not a programmer, so explain things in pla
 Worker threads never touch Tk directly: they put `(kind, payload)` on `App.uiq`, and `App._pump` / `App._handle` apply it on the Tk thread. `_pump` must never stop rescheduling itself.
 
 ## Rules for this project
-- **Privacy (the repo is meant to go public):** never add personal details. That means no names, usernames, device names, file paths, emails, specific games or communities, or the owner's own setup. `.gitignore` blocks `my_voice.wav`, `settings.json`, `babelbuddy.log`, `.venv/`, `voices/`, `build/` and `dist/`; keep it that way. (`es_MX-claude-high` is just a public Piper voice's name.)
+- **Privacy (the repo is meant to go public):** never add personal details. That means no names, usernames, device names, file paths, emails, specific games or communities, or anyone's personal setup. `.gitignore` blocks `my_voice.wav`, `settings.json`, `babelbuddy.log`, `.venv/`, `voices/`, `build/` and `dist/`; keep it that way. (`es_MX-claude-high` is just a public Piper voice's name.)
 - **Anti-cheat friendly:** never read, inject into or draw inside game processes, and avoid system-wide keyboard hooks. Push-to-talk via `pynput` stays optional and off by default.
 - **Plain, friendly wording** in the UI and docs. No jargon. Say what the user should do.
 - **Keep the default look:** the default accent is hue 15 (`#d97757`). Light accents switch the button text to dark automatically.

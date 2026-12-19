@@ -185,7 +185,7 @@ It sounds best with an NVIDIA GPU. Without one it still works, but each sentence
 
 ## Using a voice-effects app
 
-If you already use a voice-effects app that sends your mic into VB-Cable (for example Light Host or Voicemeeter):
+If you already use a voice-effects app that sends your mic into VB-Cable (for example Voicemeeter):
 
 1. Leave that app's setup alone. Your game's or Discord's mic stays **CABLE Output**.
 2. In BabelBuddy, set **Send voice to** to **the same VB-Cable entry your effects app outputs to**. Some setups only allow one VB-Cable entry to be used at a time.
@@ -201,11 +201,22 @@ Set these under **Advanced settings**:
 
 | Your PC | Accuracy | Run on |
 |---|---|---|
-| Basic laptop, no gaming GPU | `base` | `auto` |
-| Normal gaming PC, CPU only | `small` | `auto` |
-| NVIDIA RTX 2060 or better | `medium` | `NVIDIA GPU` |
+| Basic laptop, no gaming GPU | `Base` | `Auto` |
+| Normal gaming PC | `Small` | `Auto` |
+| Strong CPU (8+ cores), want the best accuracy | `Medium` | `CPU` |
 
 Subtitles slow? Go one size smaller. Often wrong? Go one size bigger.
+
+### While gaming
+
+Your game, your recording app and BabelBuddy all share your graphics card's memory (VRAM). If it fills up, games drop to very low FPS.
+
+- **Start with `Small` and `Auto`.** It's accurate enough for voice chat and light on your PC.
+- **Graphics card with 8 GB or less?** Avoid `Medium` on the GPU while playing. Use `Medium` on `CPU` instead if you want the extra accuracy.
+- **AI voices / My voice** use another 2–3 GB of graphics memory. If your game stutters with them, set **Run on** to `CPU` so speech recognition leaves the graphics card alone.
+- **Check it:** Task Manager → Performance → GPU → *Dedicated GPU memory*. Keep it below the maximum while you play.
+
+BabelBuddy runs at low priority, so Windows always gives your game the CPU first.
 
 ---
 
